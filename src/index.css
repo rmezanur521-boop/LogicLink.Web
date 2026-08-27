@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0D1512;
+  color: #EDE9DD;
+  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+}
