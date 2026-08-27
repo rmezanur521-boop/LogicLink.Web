@@ -1,8 +1,8 @@
 import { Routes, Route } from 'react-router-dom';
-import LandingPage from './pages/LandingPage';
 import DashboardPage from './pages/DashboardPage';
 import TrashPage from './pages/TrashPage';
 import CircuitEditorPage from './pages/CircuitEditorPage';
+import LandingPage from './pages/LandingPage';
 
 export default function App() {
   return (
