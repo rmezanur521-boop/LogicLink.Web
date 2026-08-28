@@ -1,11 +1,15 @@
 import { useNavigate } from 'react-router-dom';
 import type { Participant } from '../../types/signalr.types';
 
+type EditorTab = 'editor' | 'simulate';
+
 interface EditorTopBarProps {
   circuitName: string;
   participants: Participant[];
   selfConnectionId: string | null;
   isConnected: boolean;
+  activeTab: EditorTab;
+  onTabChange: (tab: EditorTab) => void;
   onOpenSettings: () => void;
 }
 
@@ -14,6 +18,8 @@ export default function EditorTopBar({
   participants,
   selfConnectionId,
   isConnected,
+  activeTab,
+  onTabChange,
   onOpenSettings,
 }: EditorTopBarProps) {
   const navigate = useNavigate();
@@ -29,10 +35,18 @@ export default function EditorTopBar({
       </div>
 
       <div className="flex overflow-hidden rounded-md border border-borderLight">
-        <button type="button" className="bg-panel2 px-4 py-1.5 text-sm text-ink">
+        <button
+          type="button"
+          onClick={() => onTabChange('editor')}
+          className={`px-4 py-1.5 text-sm ${activeTab === 'editor' ? 'bg-panel2 text-ink' : 'text-muted'}`}
+        >
           Editor
         </button>
-        <button type="button" disabled className="px-4 py-1.5 text-sm text-muted opacity-50">
+        <button
+          type="button"
+          onClick={() => onTabChange('simulate')}
+          className={`px-4 py-1.5 text-sm ${activeTab === 'simulate' ? 'bg-panel2 text-ink' : 'text-muted'}`}
+        >
           Simulate
         </button>
         <button type="button" disabled className="px-4 py-1.5 text-sm text-muted opacity-50">
@@ -50,7 +64,11 @@ export default function EditorTopBar({
           {participants.map((participant) => (
             <div
               key={participant.connectionId}
-              title={participant.connectionId === selfConnectionId ? `${participant.displayName} (You)` : participant.displayName}
+              title={
+                participant.connectionId === selfConnectionId
+                  ? `${participant.displayName} (You)`
+                  : participant.displayName
+              }
               className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-panel text-xs font-semibold text-[#12201A]"
               style={{ backgroundColor: participant.color }}
             >

@@ -8,7 +8,7 @@ interface GateNodeProps {
   onOutputPinPointerDown: (event: React.PointerEvent, gateId: string) => void;
 }
 
-function GateShape({ gate }: { gate: Gate }) {
+export function GateShape({ gate }: { gate: Gate }) {
   const stroke = '#EDE9DD';
   const teal = '#4FB8A6';
 

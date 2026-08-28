@@ -17,7 +17,9 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+    const body = await response.json().catch(() => null);
+    const message = body?.message ?? `${response.status} ${response.statusText}`;
+    throw new Error(message);
   }
 
   if (response.status === 204) {

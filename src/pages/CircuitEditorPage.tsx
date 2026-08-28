@@ -5,12 +5,15 @@ import GatePalette from '../components/editor/GatePalette';
 import CanvasBoard from '../components/editor/CanvasBoard';
 import PropertiesPanel from '../components/editor/PropertiesPanel';
 import SettingsModal, { AppearanceSettings } from '../components/SettingsModal';
+import SimulationPanel from '../components/simulation/SimulationPanel';
 import { circuitsApi } from '../services/api';
 import { useSignalR } from '../hooks/useSignalR';
 import { throttle } from '../utils/throttle';
 import type { CircuitDetail, Gate, GateType, Wire } from '../types/circuit.types';
 import type { CursorPosition } from '../types/signalr.types';
 import { getUserName } from '../utils/storage';
+
+type EditorTab = 'editor' | 'simulate';
 
 const DEFAULT_APPEARANCE: AppearanceSettings = {
   gridStyle: 'dots',
@@ -34,13 +37,13 @@ export default function CircuitEditorPage() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [appearance, setAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
   const [remoteCursorsById, setRemoteCursorsById] = useState<Record<string, CursorPosition>>({});
+  const [activeTab, setActiveTab] = useState<EditorTab>('editor');
 
   const signalR = useSignalR({
     circuitId: circuitId ?? '',
     displayName: userName ?? 'Guest',
     onGateAdded: (gate) => setGates((current) => [...current, gate]),
-    onGateMoved: (gate) =>
-      setGates((current) => current.map((g) => (g.id === gate.id ? gate : g))),
+    onGateMoved: (gate) => setGates((current) => current.map((g) => (g.id === gate.id ? gate : g))),
     onGateDeleted: (gateId) => {
       setGates((current) => current.filter((gate) => gate.id !== gateId));
       setWires((current) => current.filter((wire) => wire.fromGateId !== gateId && wire.toGateId !== gateId));
@@ -151,6 +154,7 @@ export default function CircuitEditorPage() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (activeTab !== 'editor') return;
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
       if (selectedGateId) deleteGate(selectedGateId);
       if (selectedWireId) deleteWire(selectedWireId);
@@ -158,7 +162,7 @@ export default function CircuitEditorPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedGateId, selectedWireId]);
+  }, [selectedGateId, selectedWireId, activeTab]);
 
   const sendCursorPosition = throttle((x: number, y: number) => {
     signalR.moveCursor(x, y);
@@ -204,7 +208,7 @@ export default function CircuitEditorPage() {
     );
   }
 
-  if (loadError || !circuit) {
+  if (loadError || !circuit || !circuitId) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg">
         <p className="text-copperBright">{loadError || 'Circuit not found.'}</p>
@@ -219,37 +223,51 @@ export default function CircuitEditorPage() {
         participants={signalR.participants}
         selfConnectionId={signalR.selfConnectionId}
         isConnected={signalR.isConnected}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      <div className="flex flex-1 overflow-hidden">
-        <GatePalette />
-        <CanvasBoard
+      {activeTab === 'editor' && (
+        <div className="flex flex-1 overflow-hidden">
+          <GatePalette />
+          <CanvasBoard
+            gates={gates}
+            wires={wires}
+            gridSize={circuit.gridSize}
+            snapToGrid={circuit.snapToGrid}
+            gridStyle={appearance.gridStyle}
+            selectedGateId={selectedGateId}
+            selectedWireId={selectedWireId}
+            remoteCursors={remoteCursors}
+            showRemoteCursors={appearance.showRemoteCursors}
+            onSelectGate={setSelectedGateId}
+            onSelectWire={setSelectedWireId}
+            onAddGate={handleAddGate}
+            onMoveGate={handleMoveGate}
+            onAddWire={handleAddWire}
+            onCursorPositionChange={sendCursorPosition}
+          />
+          {selectedGate && (
+            <PropertiesPanel
+              gate={selectedGate}
+              onLabelChange={handleLabelChange}
+              onToggleInputValue={handleToggleInputValue}
+              onDelete={deleteGate}
+            />
+          )}
+        </div>
+      )}
+
+      {activeTab === 'simulate' && (
+        <SimulationPanel
+          circuitId={circuitId}
           gates={gates}
           wires={wires}
-          gridSize={circuit.gridSize}
-          snapToGrid={circuit.snapToGrid}
-          gridStyle={appearance.gridStyle}
-          selectedGateId={selectedGateId}
-          selectedWireId={selectedWireId}
-          remoteCursors={remoteCursors}
-          showRemoteCursors={appearance.showRemoteCursors}
-          onSelectGate={setSelectedGateId}
-          onSelectWire={setSelectedWireId}
-          onAddGate={handleAddGate}
-          onMoveGate={handleMoveGate}
-          onAddWire={handleAddWire}
-          onCursorPositionChange={sendCursorPosition}
+          collaboratorCount={signalR.participants.length}
+          isConnected={signalR.isConnected}
         />
-        {selectedGate && (
-          <PropertiesPanel
-            gate={selectedGate}
-            onLabelChange={handleLabelChange}
-            onToggleInputValue={handleToggleInputValue}
-            onDelete={deleteGate}
-          />
-        )}
-      </div>
+      )}
 
       {isSettingsOpen && (
         <SettingsModal
