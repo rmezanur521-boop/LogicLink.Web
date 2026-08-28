@@ -5,6 +5,7 @@ interface GateNodeProps {
   gate: Gate;
   isSelected: boolean;
   onPointerDown: (event: React.PointerEvent, gateId: string) => void;
+  onOutputPinPointerDown: (event: React.PointerEvent, gateId: string) => void;
 }
 
 function GateShape({ gate }: { gate: Gate }) {
@@ -20,11 +21,7 @@ function GateShape({ gate }: { gate: Gate }) {
         </>
       );
     case 'Output':
-      return (
-        <>
-          <circle cx={28} cy={16} r={16} fill="#1C2E27" stroke={teal} strokeWidth={1.4} />
-        </>
-      );
+      return <circle cx={28} cy={16} r={16} fill="#1C2E27" stroke={teal} strokeWidth={1.4} />;
     case 'Not':
       return (
         <>
@@ -33,14 +30,7 @@ function GateShape({ gate }: { gate: Gate }) {
         </>
       );
     case 'And':
-      return (
-        <path
-          d="M0,4 H32 A20 20 0 0 1 32,44 H0 Z"
-          fill="#1C2E27"
-          stroke={stroke}
-          strokeWidth={1.4}
-        />
-      );
+      return <path d="M0,4 H32 A20 20 0 0 1 32,44 H0 Z" fill="#1C2E27" stroke={stroke} strokeWidth={1.4} />;
     case 'Nand':
       return (
         <>
@@ -49,14 +39,7 @@ function GateShape({ gate }: { gate: Gate }) {
         </>
       );
     case 'Or':
-      return (
-        <path
-          d="M0,4 Q24,24 0,44 Q40,44 58,24 Q40,4 0,4 Z"
-          fill="#1C2E27"
-          stroke={stroke}
-          strokeWidth={1.4}
-        />
-      );
+      return <path d="M0,4 Q24,24 0,44 Q40,44 58,24 Q40,4 0,4 Z" fill="#1C2E27" stroke={stroke} strokeWidth={1.4} />;
     case 'Nor':
       return (
         <>
@@ -76,15 +59,16 @@ function GateShape({ gate }: { gate: Gate }) {
   }
 }
 
-export default function GateNode({ gate, isSelected, onPointerDown }: GateNodeProps) {
+export default function GateNode({
+  gate,
+  isSelected,
+  onPointerDown,
+  onOutputPinPointerDown,
+}: GateNodeProps) {
   const visual = GATE_VISUALS[gate.type];
 
   return (
-    <g
-      transform={`translate(${gate.x}, ${gate.y})`}
-      onPointerDown={(event) => onPointerDown(event, gate.id)}
-      className="cursor-move"
-    >
+    <g transform={`translate(${gate.x}, ${gate.y})`}>
       {isSelected && (
         <rect
           x={-4}
@@ -99,13 +83,23 @@ export default function GateNode({ gate, isSelected, onPointerDown }: GateNodePr
         />
       )}
 
-      <GateShape gate={gate} />
+      <g onPointerDown={(event) => onPointerDown(event, gate.id)} className="cursor-move">
+        <GateShape gate={gate} />
+      </g>
 
       {visual.inputPins.map((pin, index) => (
-        <circle key={`in-${index}`} cx={pin.x} cy={pin.y} r={3} fill="#C1793F" />
+        <circle key={`in-${index}`} cx={pin.x} cy={pin.y} r={4} fill="#C1793F" />
       ))}
+
       {visual.outputPin && (
-        <circle cx={visual.outputPin.x} cy={visual.outputPin.y} r={3} fill="#4FB8A6" />
+        <circle
+          cx={visual.outputPin.x}
+          cy={visual.outputPin.y}
+          r={5}
+          fill="#4FB8A6"
+          className="cursor-crosshair"
+          onPointerDown={(event) => onOutputPinPointerDown(event, gate.id)}
+        />
       )}
 
       <text
