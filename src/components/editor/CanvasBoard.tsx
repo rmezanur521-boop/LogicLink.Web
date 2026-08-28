@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { Gate, GateType, Wire } from '../../types/circuit.types';
+import type { CursorPosition } from '../../types/signalr.types';
 import GateNode from '../gates/GateNode';
+import RemoteCursor from '../RemoteCursor';
 import { GATE_VISUALS, snapToGridValue } from '../../utils/gateVisuals';
 import {
   distance,
@@ -17,11 +19,14 @@ interface CanvasBoardProps {
   gridStyle: 'dots' | 'lines';
   selectedGateId: string | null;
   selectedWireId: string | null;
+  remoteCursors: CursorPosition[];
+  showRemoteCursors: boolean;
   onSelectGate: (gateId: string | null) => void;
   onSelectWire: (wireId: string | null) => void;
   onAddGate: (gateType: GateType, x: number, y: number) => void;
   onMoveGate: (gateId: string, x: number, y: number) => void;
   onAddWire: (fromGateId: string, fromPinIndex: number, toGateId: string, toPinIndex: number) => void;
+  onCursorPositionChange: (x: number, y: number) => void;
 }
 
 const PIN_SNAP_RADIUS = 14;
@@ -34,11 +39,14 @@ export default function CanvasBoard({
   gridStyle,
   selectedGateId,
   selectedWireId,
+  remoteCursors,
+  showRemoteCursors,
   onSelectGate,
   onSelectWire,
   onAddGate,
   onMoveGate,
   onAddWire,
+  onCursorPositionChange,
 }: CanvasBoardProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [draggingGateId, setDraggingGateId] = useState<string | null>(null);
@@ -98,6 +106,7 @@ export default function CanvasBoard({
 
   function handlePointerMove(event: React.PointerEvent) {
     const point = toCanvasPoint(event.clientX, event.clientY);
+    onCursorPositionChange(point.x, point.y);
 
     if (wireDraft) {
       setWireDraft({ ...wireDraft, toX: point.x, toY: point.y });
@@ -210,6 +219,9 @@ export default function CanvasBoard({
           onOutputPinPointerDown={handleOutputPinPointerDown}
         />
       ))}
+
+      {showRemoteCursors &&
+        remoteCursors.map((cursor) => <RemoteCursor key={cursor.connectionId} cursor={cursor} />)}
     </svg>
   );
 }

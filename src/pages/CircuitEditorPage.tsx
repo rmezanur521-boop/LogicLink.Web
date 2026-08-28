@@ -6,7 +6,10 @@ import CanvasBoard from '../components/editor/CanvasBoard';
 import PropertiesPanel from '../components/editor/PropertiesPanel';
 import SettingsModal, { AppearanceSettings } from '../components/SettingsModal';
 import { circuitsApi } from '../services/api';
+import { useSignalR } from '../hooks/useSignalR';
+import { throttle } from '../utils/throttle';
 import type { CircuitDetail, Gate, GateType, Wire } from '../types/circuit.types';
+import type { CursorPosition } from '../types/signalr.types';
 import { getUserName } from '../utils/storage';
 
 const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -30,6 +33,23 @@ export default function CircuitEditorPage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [appearance, setAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
+  const [remoteCursorsById, setRemoteCursorsById] = useState<Record<string, CursorPosition>>({});
+
+  const signalR = useSignalR({
+    circuitId: circuitId ?? '',
+    displayName: userName ?? 'Guest',
+    onGateAdded: (gate) => setGates((current) => [...current, gate]),
+    onGateMoved: (gate) =>
+      setGates((current) => current.map((g) => (g.id === gate.id ? gate : g))),
+    onGateDeleted: (gateId) => {
+      setGates((current) => current.filter((gate) => gate.id !== gateId));
+      setWires((current) => current.filter((wire) => wire.fromGateId !== gateId && wire.toGateId !== gateId));
+    },
+    onWireAdded: (wire) => setWires((current) => [...current, wire]),
+    onWireDeleted: (wireId) => setWires((current) => current.filter((wire) => wire.id !== wireId)),
+    onCursorMoved: (cursor) =>
+      setRemoteCursorsById((current) => ({ ...current, [cursor.connectionId]: cursor })),
+  });
 
   useEffect(() => {
     if (!userName) {
@@ -56,10 +76,10 @@ export default function CircuitEditorPage() {
     }
   }
 
-  function handleAddGate(gateType: GateType, x: number, y: number) {
+  async function handleAddGate(gateType: GateType, x: number, y: number) {
     if (!circuitId) return;
 
-    const newGate: Gate = {
+    const draftGate: Gate = {
       id: crypto.randomUUID(),
       circuitId,
       type: gateType,
@@ -70,16 +90,22 @@ export default function CircuitEditorPage() {
       inputValue: gateType === 'Input' ? false : null,
     };
 
-    setGates((current) => [...current, newGate]);
-    setSelectedGateId(newGate.id);
+    const savedGate = await signalR.addGate(draftGate);
+    setGates((current) => [...current, savedGate]);
+    setSelectedGateId(savedGate.id);
     setSelectedWireId(null);
   }
 
+  const sendMoveGate = throttle((gateId: string, x: number, y: number, rotation: number) => {
+    signalR.moveGate(gateId, x, y, rotation);
+  }, 50);
+
   function handleMoveGate(gateId: string, x: number, y: number) {
     setGates((current) => current.map((gate) => (gate.id === gateId ? { ...gate, x, y } : gate)));
+    sendMoveGate(gateId, x, y, 0);
   }
 
-  function handleAddWire(fromGateId: string, fromPinIndex: number, toGateId: string, toPinIndex: number) {
+  async function handleAddWire(fromGateId: string, fromPinIndex: number, toGateId: string, toPinIndex: number) {
     if (!circuitId) return;
 
     const alreadyConnected = wires.some(
@@ -87,7 +113,7 @@ export default function CircuitEditorPage() {
     );
     if (alreadyConnected) return;
 
-    const newWire: Wire = {
+    const draftWire: Wire = {
       id: crypto.randomUUID(),
       circuitId,
       fromGateId,
@@ -95,7 +121,9 @@ export default function CircuitEditorPage() {
       toGateId,
       toPinIndex,
     };
-    setWires((current) => [...current, newWire]);
+
+    const savedWire = await signalR.addWire(draftWire);
+    setWires((current) => [...current, savedWire]);
   }
 
   function handleLabelChange(gateId: string, label: string) {
@@ -112,11 +140,13 @@ export default function CircuitEditorPage() {
     setGates((current) => current.filter((gate) => gate.id !== gateId));
     setWires((current) => current.filter((wire) => wire.fromGateId !== gateId && wire.toGateId !== gateId));
     setSelectedGateId(null);
+    signalR.deleteGate(gateId);
   }
 
   function deleteWire(wireId: string) {
     setWires((current) => current.filter((wire) => wire.id !== wireId));
     setSelectedWireId(null);
+    signalR.deleteWire(wireId);
   }
 
   useEffect(() => {
@@ -130,6 +160,10 @@ export default function CircuitEditorPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedGateId, selectedWireId]);
 
+  const sendCursorPosition = throttle((x: number, y: number) => {
+    signalR.moveCursor(x, y);
+  }, 50);
+
   async function handleSaveGeneralSettings(
     name: string,
     gridSize: number,
@@ -140,12 +174,7 @@ export default function CircuitEditorPage() {
 
     try {
       setIsSavingSettings(true);
-      const updated = await circuitsApi.updateSettings(circuitId, {
-        name,
-        gridSize,
-        snapToGrid,
-        showGateLabels,
-      });
+      const updated = await circuitsApi.updateSettings(circuitId, { name, gridSize, snapToGrid, showGateLabels });
       setCircuit((current) =>
         current
           ? {
@@ -165,6 +194,7 @@ export default function CircuitEditorPage() {
   }
 
   const selectedGate = gates.find((gate) => gate.id === selectedGateId) ?? null;
+  const remoteCursors = Object.values(remoteCursorsById);
 
   if (isLoading) {
     return (
@@ -184,7 +214,13 @@ export default function CircuitEditorPage() {
 
   return (
     <div className="flex h-screen flex-col bg-bg">
-      <EditorTopBar circuitName={circuit.name} onOpenSettings={() => setIsSettingsOpen(true)} />
+      <EditorTopBar
+        circuitName={circuit.name}
+        participants={signalR.participants}
+        selfConnectionId={signalR.selfConnectionId}
+        isConnected={signalR.isConnected}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
 
       <div className="flex flex-1 overflow-hidden">
         <GatePalette />
@@ -196,11 +232,14 @@ export default function CircuitEditorPage() {
           gridStyle={appearance.gridStyle}
           selectedGateId={selectedGateId}
           selectedWireId={selectedWireId}
+          remoteCursors={remoteCursors}
+          showRemoteCursors={appearance.showRemoteCursors}
           onSelectGate={setSelectedGateId}
           onSelectWire={setSelectedWireId}
           onAddGate={handleAddGate}
           onMoveGate={handleMoveGate}
           onAddWire={handleAddWire}
+          onCursorPositionChange={sendCursorPosition}
         />
         {selectedGate && (
           <PropertiesPanel
