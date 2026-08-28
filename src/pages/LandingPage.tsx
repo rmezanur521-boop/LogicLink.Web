@@ -1,12 +1,18 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CircuitIllustration from '../components/CircuitIllustration';
+import Footer from '../components/Footer';
+import AboutModal from '../components/AboutModal';
+import PrivacyModal from '../components/PrivacyModal';
 import { getUserName, setUserName } from '../utils/storage';
+
+type ModalType = 'about' | 'privacy' | null;
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const [name, setName] = useState(() => getUserName() ?? '');
   const [error, setError] = useState('');
+  const [activeModal, setActiveModal] = useState<ModalType>(null);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -23,7 +29,6 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-bg bg-[radial-gradient(#22322A_1.2px,transparent_1.2px)] bg-[length:28px_28px]">
-      {/* Header */}
       <header className="flex items-center justify-between border-b border-border px-12 py-5">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded border border-copper bg-panel2">
@@ -40,13 +45,13 @@ export default function LandingPage() {
         </div>
         <button
           type="button"
+          onClick={() => setActiveModal('about')}
           className="rounded-full border border-muted px-5 py-1.5 text-sm text-muted transition hover:border-ink hover:text-ink"
         >
           About
         </button>
       </header>
 
-      {/* Hero */}
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-12 py-16 lg:grid-cols-2 lg:items-center">
         <div>
           <p className="font-mono text-xs tracking-[0.3em] text-copper">
@@ -99,15 +104,10 @@ export default function LandingPage() {
         <CircuitIllustration />
       </main>
 
-      {/* Footer */}
-      <footer className="flex flex-col items-center gap-3 border-t border-border px-12 py-6 text-xs text-muted sm:flex-row sm:justify-between">
-        <p>&copy; 2026 LogicLink &mdash; built as a student project</p>
-        <p>GitHub &middot; About &middot; Privacy</p>
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-teal" />
-          <span>All systems normal</span>
-        </div>
-      </footer>
+      <Footer onAboutClick={() => setActiveModal('about')} onPrivacyClick={() => setActiveModal('privacy')} />
+
+      {activeModal === 'about' && <AboutModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'privacy' && <PrivacyModal onClose={() => setActiveModal(null)} />}
     </div>
   );
 }

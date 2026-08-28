@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Gate, TruthTable } from '../../types/circuit.types';
-import { simulationApi } from '../../services/api';
+import { exportApi, simulationApi } from '../../services/api';
 import { buildTruthTableCsv, downloadCsv } from '../../utils/csvExport';
 
 interface TruthTablePanelProps {
@@ -50,7 +50,6 @@ export default function TruthTablePanel({
     downloadCsv(`${circuitName.replace(/\s+/g, '-').toLowerCase()}-truth-table.csv`, csv);
   }
 
-  // Build current live input values, matched by label, to highlight the matching row.
   const currentInputValues = table
     ? table.inputLabels.map((label) => {
         const gate = gates.find((g) => g.type === 'Input' && g.label === label);
@@ -160,20 +159,31 @@ export default function TruthTablePanel({
                 </tbody>
               </table>
 
-              <div className="w-72 shrink-0 rounded-lg border border-border bg-panel p-5">
-                <p className="font-mono text-xs tracking-[0.2em] text-muted">SUMMARY</p>
-                <div className="mt-4 flex items-center justify-between text-sm">
-                  <span className="text-ink">Total inputs</span>
-                  <span className="font-mono font-bold text-ink">{table.inputLabels.length}</span>
+              <div className="w-72 shrink-0">
+                <div className="rounded-lg border border-border bg-panel p-5">
+                  <p className="font-mono text-xs tracking-[0.2em] text-muted">SUMMARY</p>
+                  <div className="mt-4 flex items-center justify-between text-sm">
+                    <span className="text-ink">Total inputs</span>
+                    <span className="font-mono font-bold text-ink">{table.inputLabels.length}</span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between text-sm">
+                    <span className="text-ink">Total outputs</span>
+                    <span className="font-mono font-bold text-ink">{table.outputLabels.length}</span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between text-sm">
+                    <span className="text-ink">Total rows</span>
+                    <span className="font-mono font-bold text-ink">{table.rows.length}</span>
+                  </div>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-ink">Total outputs</span>
-                  <span className="font-mono font-bold text-ink">{table.outputLabels.length}</span>
-                </div>
-                <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-ink">Total rows</span>
-                  <span className="font-mono font-bold text-ink">{table.rows.length}</span>
-                </div>
+
+                <a
+                  href={exportApi.pdfUrl(circuitId)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 block rounded-md border border-teal py-3 text-center font-mono text-sm font-bold text-teal hover:bg-teal/10"
+                >
+                  Export circuit as PDF
+                </a>
               </div>
             </div>
           )}
