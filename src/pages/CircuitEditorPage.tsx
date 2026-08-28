@@ -6,6 +6,7 @@ import CanvasBoard from '../components/editor/CanvasBoard';
 import PropertiesPanel from '../components/editor/PropertiesPanel';
 import SettingsModal, { AppearanceSettings } from '../components/SettingsModal';
 import SimulationPanel from '../components/simulation/SimulationPanel';
+import TruthTablePanel from '../components/truthtable/TruthTablePanel';
 import { circuitsApi } from '../services/api';
 import { useSignalR } from '../hooks/useSignalR';
 import { throttle } from '../utils/throttle';
@@ -13,7 +14,7 @@ import type { CircuitDetail, Gate, GateType, Wire } from '../types/circuit.types
 import type { CursorPosition } from '../types/signalr.types';
 import { getUserName } from '../utils/storage';
 
-type EditorTab = 'editor' | 'simulate';
+type EditorTab = 'editor' | 'simulate' | 'truthtable';
 
 const DEFAULT_APPEARANCE: AppearanceSettings = {
   gridStyle: 'dots',
@@ -262,6 +263,17 @@ export default function CircuitEditorPage() {
       {activeTab === 'simulate' && (
         <SimulationPanel
           circuitId={circuitId}
+          gates={gates}
+          wires={wires}
+          collaboratorCount={signalR.participants.length}
+          isConnected={signalR.isConnected}
+        />
+      )}
+
+      {activeTab === 'truthtable' && (
+        <TruthTablePanel
+          circuitId={circuitId}
+          circuitName={circuit.name}
           gates={gates}
           wires={wires}
           collaboratorCount={signalR.participants.length}

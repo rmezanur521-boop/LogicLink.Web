@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import type { Participant } from '../../types/signalr.types';
 
-type EditorTab = 'editor' | 'simulate';
+type EditorTab = 'editor' | 'simulate' | 'truthtable';
 
 interface EditorTopBarProps {
   circuitName: string;
@@ -49,7 +49,11 @@ export default function EditorTopBar({
         >
           Simulate
         </button>
-        <button type="button" disabled className="px-4 py-1.5 text-sm text-muted opacity-50">
+        <button
+          type="button"
+          onClick={() => onTabChange('truthtable')}
+          className={`px-4 py-1.5 text-sm ${activeTab === 'truthtable' ? 'bg-panel2 text-ink' : 'text-muted'}`}
+        >
           Truth table
         </button>
       </div>
